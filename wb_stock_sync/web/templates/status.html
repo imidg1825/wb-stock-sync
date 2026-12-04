@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WB Stock Sync — мониторинг синхронизации остатков</title>
+    <style>
+        :root {
+            --graphite: #111D30;
+            --blue: #2563EB;
+            --cyan: #0891B2;
+            --green: #10B981;
+            --amber: #F59E0B;
+            --red: #EF4444;
+            --radius: 14px;
+            --radius-sm: 10px;
+            --font: "Segoe UI", "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+            --mono: "Cascadia Mono", "Consolas", "Liberation Mono", monospace;
+            --max: 1320px;
+            --shadow: 0 10px 30px rgba(17, 29, 48, 0.08);
+            --shadow-sm: 0 2px 8px rgba(17, 29, 48, 0.06);
+            --focus: 0 0 0 3px rgba(37, 99, 235, 0.28);
+        }
+
+        html[data-theme="light"] {
+            --bg: #F5F7FB;
+            --bg-elevated: #FFFFFF;
+            --bg-soft: #EEF2F8;
+            --bg-header: var(--graphite);
+            --text: #0F172A;
+            --text-secondary: #475569;
+            --text-muted: #64748B;
+            --text-on-dark: #F8FAFC;
+            --text-on-dark-muted: #94A3B8;
+            --border: #E2E8F0;
+            --border-strong: #CBD5E1;
+            --chip: #E8EEF8;
+            --input-bg: #FFFFFF;
+            --tab-active: #FFFFFF;
+            --success-bg: rgba(16, 185, 129, 0.12);
+            --warning-bg: rgba(245, 158, 11, 0.14);
+            --danger-bg: rgba(239, 68, 68, 0.12);
+            --info-bg: rgba(37, 99, 235, 0.10);
+            --cyan-bg: rgba(8, 145, 178, 0.12);
+            --scrollbar-thumb: #94A3B8;
+            --scrollbar-track: #E8EEF5;
+        }
+
+        html[data-theme="dark"] {
+            --bg: #0B1220;
+            --bg-elevated: #152033;
+            --bg-soft: #1A2740;
+            --bg-header: #0A1424;
+            --text: #E8EEF8;
+            --text-secondary: #B8C2D4;
+            --text-muted: #9AA8BD;
+            --text-on-dark: #F8FAFC;
+            --text-on-dark-muted: #A7B4C8;
+            --scrollbar-thumb: #3B4A63;
+            --scrollbar-track: #152033;
+            --border: #243247;
+            --border-strong: #334155;
+            --chip: #1E2D45;
+            --input-bg: #101A2C;
+            --tab-active: #1A2740;
+            --success-bg: rgba(16, 185, 129, 0.16);
+            --warning-bg: rgba(245, 158, 11, 0.16);
+            --danger-bg: rgba(239, 68, 68, 0.16);
+            --info-bg: rgba(37, 99, 235, 0.16);
+            --cyan-bg: rgba(8, 145, 178, 0.16);
+            --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+            --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        html {
+            font-size: 15px;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+            max-width: 100%;
+        }
+        body {
+            margin: 0;
+            font-family: var(--font);
+            background:
+                radial-gradient(1200px 500px at 10% -10%, rgba(37, 99, 235, 0.08), transparent 55%),
+                radial-gradient(900px 400px at 90% 0%, rgba(8, 145, 178, 0.07), transparent 50%),
+                var(--bg);
+            color: var(--text);
+            line-height: 1.45;
+            min-height: 100vh;
+            overflow-x: hidden;
+            max-width: 100%;
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+        }
+        img, svg, table { max-width: 100%; }
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        }
+        *::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        *::-webkit-scrollbar-track {
+            background: var(--scrollbar-track);
+            border-radius: 999px;
+        }
+        *::-webkit-scrollbar-thumb {
+            background: var(--scrollbar-thumb);
+            border-radius: 999px;
+            border: 2px solid var(--scrollbar-track);
+        }
+        *::-webkit-scrollbar-corner {
+            background: var(--scrollbar-track);
+        }
+        a { color: var(--blue); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        button:focus-visible,
+        a:focus-visible,
+        input:focus-visible,
+        [role="tab"]:focus-visible {
+            outline: none;
+            box-shadow: var(--focus);
+        }
+
+        .icon { width: 18px; height: 18px; flex-shrink: 0; }
+        .icon--lg { width: 22px; height: 22px; }
+        .icon--xl { width: 28px; height: 28px; }
+
+        .topbar {
+            background: linear-gradient(135deg, var(--bg-header) 0%, #16253d 55%, #12304f 100%);
+            color: var(--text-on-dark);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 8px 24px rgba(17, 29, 48, 0.28);
+        }
+        .topbar__inner {
+            max-width: var(--max);
+            margin: 0 auto;
+            padding: 18px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px 24px;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+        .brand__mark {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(145deg, var(--blue), var(--cyan));
+            display: grid;
+            place-items: center;
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+        }
+        .brand__mark svg { width: 24px; height: 24px; color: #fff; }
+        .brand__title {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .brand__desc {
+            margin: 2px 0 0;
+            color: var(--text-on-dark-muted);
+            font-size: 0.88rem;
+        }
+        .topbar__status { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            width: fit-content;
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-weight: 650;
+            font-size: 0.9rem;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .status-pill::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08);
+        }
+        .status-pill.tone-success { color: #6EE7B7; background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35); }
+        .status-pill.tone-warning { color: #FCD34D; background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); }
+        .status-pill.tone-danger { color: #FCA5A5; background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); }
+        .status-pill.tone-neutral { color: #CBD5E1; }
+        .demo-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            width: fit-content;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #FCD34D;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            background: rgba(245, 158, 11, 0.12);
+        }
+        .topbar__actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+        .topbar__meta {
+            color: var(--text-on-dark-muted);
+            font-size: 0.85rem;
+            text-align: right;
+        }
+        .topbar__meta time { color: var(--text-on-dark); font-variant-numeric: tabular-nums; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            min-width: 44px;
+            padding: 0 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-on-dark);
+            font: inherit;
+            font-weight: 650;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.22); }
+        .btn:active { transform: translateY(1px); }
+        .btn:disabled { opacity: 0.55; cursor: wait; }
+        .btn--primary {
+            background: var(--blue);
+            border-color: transparent;
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.35);
+        }
+        .btn--primary:hover { background: #1D4ED8; }
+        .btn.loading .btn-label { opacity: 0.45; }
+        .btn .spinner {
+            width: 14px; height: 14px;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            display: none;
+        }
+        .btn.loading .spinner { display: inline-block; animation: spin 0.7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .page {
+            max-width: var(--max);
+            width: 100%;
+            margin: 0 auto;
+            padding: 24px;
+            display: grid;
+            gap: 20px;
+            min-width: 0;
+        }
+        .page > * {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .toolbar__title {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 750;
+            letter-spacing: -0.02em;
+        }
+        .auto-refresh {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+        }
+        .auto-refresh__dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+        }
+
+        .card {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-sm);
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+        }
+        .card__head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+        }
+        .card__title {
+            margin: 0;
+            font-size: 0.98rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+        .card__body { padding: 18px; }
+
+        .alert {
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--red);
+            background: var(--danger-bg);
+            padding: 14px 16px;
+        }
+        .alert--info { border-left-color: var(--blue); background: var(--info-bg); }
+        .alert__title { margin: 0 0 4px; font-weight: 700; }
+        .alert__text { margin: 0; }
+        .alert__note { margin: 8px 0 0; color: var(--text-secondary); font-size: 0.88rem; }
+
+        .overview {
+            display: grid;
+            grid-template-columns: 1.2fr repeat(4, minmax(0, 1fr));
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+        .overview__cell {
+            background: var(--bg-elevated);
+            padding: 16px 18px;
+            min-width: 0;
+        }
+        .overview__label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+        .overview__value {
+            font-size: 1.05rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            word-break: break-word;
+        }
+        .overview__hint { margin-top: 4px; color: var(--text-muted); font-size: 0.88rem; }
+        .overview__warehouse {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .overview__warehouse-icon {
+            width: 42px; height: 42px; border-radius: 12px;
+            display: grid; place-items: center;
+            background: var(--info-bg); color: var(--blue);
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+        .kpi {
+            position: relative;
+            overflow: hidden;
+            padding: 18px;
+            border-radius: var(--radius);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .kpi:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(17, 29, 48, 0.12); }
+        .kpi__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .kpi__label { color: var(--text-secondary); font-size: 0.9rem; font-weight: 600; }
+        .kpi__icon {
+            width: 40px; height: 40px; border-radius: 12px;
+            display: grid; place-items: center;
+        }
+        .kpi__icon--blue { background: var(--info-bg); color: var(--blue); }
+        .kpi__icon--cyan { background: var(--cyan-bg); color: var(--cyan); }
+        .kpi__icon--green { background: var(--success-bg); color: var(--green); }
+        .kpi__icon--amber { background: var(--warning-bg); color: var(--amber); }
+        .kpi__value {
+            margin-top: 14px;
+            font-size: 2.15rem;
+            font-weight: 800;
+            letter-spacing: -0.04em;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+        .kpi__sub { margin-top: 8px; color: var(--text-muted); font-size: 0.9rem; }
+
+        .process {
+            display: grid;
+            gap: 16px;
+        }
+        .process__track {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            position: relative;
+        }
+        .process__step {
+            position: relative;
+            padding: 16px;
+            border-radius: var(--radius);
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .process__step::after {
+            content: "";
+            position: absolute;
+            top: 28px;
+            right: -10px;
+            width: 8px; height: 8px;
+            border-top: 2px solid var(--border-strong);
+            border-right: 2px solid var(--border-strong);
+            transform: rotate(45deg);
+            z-index: 1;
+        }
+        .process__step:last-child::after { display: none; }
+        .process__step-label {
+            color: var(--text-muted);
+            font-size: 0.86rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+        .process__step-value {
+            margin-top: 8px;
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            font-variant-numeric: tabular-nums;
+        }
+        .process__share {
+            display: grid;
+            gap: 8px;
+        }
+        .process__share-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .process__bar {
+            height: 10px;
+            border-radius: 999px;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        .process__bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, var(--blue), var(--cyan));
+            transition: width 0.35s ease;
+        }
+        .process__bar-fill.is-empty { width: 0 !important; background: transparent; }
+
+        .metrics-compact {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .metric-chip {
+            padding: 14px 16px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+        }
+        .metric-chip__label { color: var(--text-muted); font-size: 0.86rem; font-weight: 650; }
+        .metric-chip__value {
+            margin-top: 6px;
+            font-size: 1.25rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+        .metric-chip__value.is-warn { color: var(--amber); }
+        .metric-chip__value.is-bad { color: var(--red); }
+        .metric-chip__value.is-ok { color: var(--green); }
+
+        .round-two__marking {
+            margin-top: 16px;
+            overflow-wrap: anywhere;
+        }
+        .round-two__marking p { margin: 0 0 6px; }
+        .round-two__marking ul { margin: 6px 0 0; padding-inline-start: 1.25rem; }
+
+        .telegram {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .telegram__left { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+        .telegram__icon {
+            width: 48px; height: 48px; border-radius: 14px;
+            display: grid; place-items: center;
+            background: linear-gradient(145deg, #229ED9, #1B8BC7);
+            color: #fff;
+            box-shadow: 0 10px 22px rgba(34, 158, 217, 0.28);
+        }
+        .telegram__status { font-weight: 750; font-size: 1.02rem; }
+        .telegram__detail { margin-top: 4px; color: var(--text-secondary); font-size: 0.9rem; }
+        .telegram__link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 42px;
+            padding: 0 16px;
+            border-radius: 12px;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-soft);
+            color: var(--text);
+            font-weight: 700;
+            white-space: nowrap;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .telegram__link:hover {
+            background: var(--info-bg);
+            border-color: rgba(37, 99, 235, 0.35);
+            text-decoration: none;
+        }
+
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 12px 0;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-soft);
+            border-radius: var(--radius) var(--radius) 0 0;
+            overflow: visible;
+        }
+        .tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 0 14px;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 12px 12px 0 0;
+            background: transparent;
+            color: var(--text-secondary);
+            font: inherit;
+            font-weight: 650;
+            cursor: pointer;
+            position: relative;
+            top: 0;
+            flex: 0 1 auto;
+            white-space: nowrap;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tab:hover { color: var(--text); background: rgba(37, 99, 235, 0.06); }
+        .tab[aria-selected="true"] {
+            color: var(--text);
+            background: var(--tab-active);
+            border-color: var(--border);
+            border-bottom-color: var(--tab-active);
+        }
+        .tab__count {
+            min-width: 1.5rem;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: var(--chip);
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            font-weight: 750;
+            font-variant-numeric: tabular-nums;
+        }
+        .tab[aria-selected="true"] .tab__count {
+            background: var(--info-bg);
+            color: var(--blue);
+        }
+        .tab-panel { display: none; }
+        .tab-panel.is-active { display: block; }
+
+        .table-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .search {
+            position: relative;
+            display: block;
+            flex: 1 1 auto;
+            width: min(100%, 380px);
+            max-width: 380px;
+            min-width: 0;
+            align-self: center;
+        }
+        .search input {
+            display: block;
+            width: 100%;
+            min-height: 44px;
+            padding: 8px 12px 8px 40px;
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
+            font: inherit;
+            font-size: 16px;
+            background: var(--input-bg);
+            color: var(--text);
+        }
+        .search__icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .pagination { display: none; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .pagination-btn {
+            min-height: 44px;
+            min-width: 44px;
+            padding: 0 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-elevated);
+            color: var(--text);
+            font: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .pagination-btn:hover:not(:disabled) { background: var(--bg-soft); }
+        .pagination-btn:disabled { opacity: 0.45; cursor: default; }
+        .pagination-info { color: var(--text-secondary); font-size: 0.88rem; }
+
+        .tab-panel,
+        .tab-panel > div {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .table-wrap {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            margin: 0;
+        }
+        table {
+            width: 100%;
+            min-width: 100%;
+            border-collapse: collapse;
+            font-size: 0.92rem;
+            table-layout: auto;
+        }
+        th, td {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            background: var(--bg-soft);
+            white-space: nowrap;
+        }
+        td { word-break: break-word; }
+        tbody tr:hover { background: rgba(37, 99, 235, 0.04); }
+        .mono { font-family: var(--mono); font-size: 0.86rem; }
+        .badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            background: var(--chip);
+            color: var(--text-secondary);
+        }
+        .badge--error { background: var(--danger-bg); color: var(--red); }
+        .badge--warning { background: var(--warning-bg); color: #B45309; }
+        html[data-theme="dark"] .badge--warning { color: #FBBF24; }
+        .badge--neutral { background: var(--chip); color: var(--text-secondary); }
+        .val-expected { color: var(--text-secondary); font-weight: 650; }
+        .val-actual { color: var(--amber); font-weight: 750; }
+        .val-diff { color: var(--red); font-weight: 750; }
+        .val-diff.is-zero { color: var(--text-muted); }
+
+        .empty {
+            padding: 22px 16px;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+        .empty[hidden],
+        [hidden] {
+            display: none !important;
+        }
+        .empty__title { margin: 0; font-weight: 750; color: var(--text); }
+        .empty__desc { margin: 6px 0 0; font-size: 0.9rem; }
+
+        .footer {
+            color: var(--text-muted);
+            font-size: 0.86rem;
+            padding-bottom: 8px;
+        }
+        .footer p { margin: 0 0 4px; }
+
+        /* Desktop → laptop */
+        @media (max-width: 1024px) {
+            .overview { grid-template-columns: 1.1fr 1fr 1fr; }
+            .overview__cell:nth-child(4),
+            .overview__cell:nth-child(5) { grid-column: span 1; }
+            .kpi-grid { grid-template-columns: 1fr 1fr; }
+            .process__track { grid-template-columns: 1fr 1fr; }
+            .process__step::after { display: none; }
+            .metrics-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .page { padding: 20px; }
+        }
+
+        /* Tablet */
+        @media (max-width: 768px) {
+            .topbar__inner {
+                padding: 14px 16px;
+                gap: 12px;
+                align-items: stretch;
+            }
+            .brand { flex: 1 1 100%; }
+            .topbar__status { flex: 1 1 auto; }
+            .topbar__actions {
+                margin-left: 0;
+                width: 100%;
+                justify-content: stretch;
+            }
+            .topbar__meta {
+                text-align: left;
+                width: 100%;
+                order: -1;
+            }
+            .topbar__actions .btn { flex: 1 1 calc(50% - 6px); }
+            .overview { grid-template-columns: 1fr 1fr; }
+            .overview__cell:first-child { grid-column: 1 / -1; }
+            .kpi-grid { grid-template-columns: 1fr 1fr; }
+            .metrics-compact { grid-template-columns: 1fr 1fr; }
+            .telegram { align-items: stretch; }
+            .telegram__link { width: 100%; justify-content: center; }
+            .process__track {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            .process__step {
+                text-align: left;
+                display: grid;
+                grid-template-columns: 1fr auto;
+                align-items: center;
+                gap: 8px 12px;
+                padding: 14px 16px;
+            }
+            .process__step-label { margin: 0; }
+            .process__step-value { margin: 0; text-align: right; }
+            .process__step::after {
+                display: block;
+                content: "";
+                position: absolute;
+                left: 50%;
+                top: auto;
+                right: auto;
+                bottom: -8px;
+                width: 8px;
+                height: 8px;
+                border-top: none;
+                border-right: 2px solid var(--border-strong);
+                border-bottom: 2px solid var(--border-strong);
+                transform: translateX(-50%) rotate(45deg);
+            }
+            .process__step:last-child::after { display: none; }
+            .tabs {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+                padding: 12px;
+                overflow: visible;
+            }
+            .tab {
+                justify-content: center;
+                text-align: center;
+                white-space: normal;
+                line-height: 1.25;
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                background: var(--bg-elevated);
+                top: 0;
+                min-height: 48px;
+                padding: 8px 10px;
+                font-size: 0.86rem;
+            }
+            .tab[aria-selected="true"] {
+                border-color: rgba(37, 99, 235, 0.55);
+                background: var(--info-bg);
+                color: var(--text);
+            }
+            .table-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+                padding: 10px 12px;
+            }
+            .search {
+                flex: 0 0 auto;
+                align-self: stretch;
+                width: 100%;
+                max-width: none;
+            }
+            .pagination { justify-content: space-between; width: 100%; }
+            #csvIssueTable,
+            #sendErrorTable,
+            #verifyErrorTable {
+                width: max-content;
+                min-width: 520px;
+            }
+            #mismatchTable {
+                width: max-content;
+                min-width: 640px;
+            }
+        }
+
+        /* Large phones */
+        @media (max-width: 430px) {
+            html { font-size: 14px; }
+            .page { padding: 12px; gap: 14px; }
+            .brand__desc { display: none; }
+            .brand__title { font-size: 1.2rem; }
+            .brand__mark { width: 40px; height: 40px; border-radius: 11px; }
+            .kpi-grid { grid-template-columns: 1fr; }
+            .kpi__value { font-size: 1.85rem; }
+            .overview { grid-template-columns: 1fr; }
+            .metrics-compact { grid-template-columns: 1fr; }
+            .toolbar__title { font-size: 1.1rem; }
+            .topbar__actions .btn { flex: 1 1 100%; }
+            .auto-refresh { width: 100%; justify-content: center; }
+        }
+
+        /* Compact phones including 360/390 */
+        @media (max-width: 390px) {
+            .page { padding: 10px; }
+            .topbar__inner { padding: 12px; }
+            .card__body, .kpi { padding: 14px; }
+            .tab { padding: 0 12px; font-size: 0.9rem; }
+            .process__step-value { font-size: 1.3rem; }
+        }
+
+        /* Narrowest supported: 320px */
+        @media (max-width: 320px) {
+            html { font-size: 13.5px; }
+            .page { padding: 8px; gap: 12px; }
+            .brand__mark { width: 36px; height: 36px; }
+            .brand__title { font-size: 1.1rem; }
+            .status-pill { font-size: 0.82rem; padding: 6px 10px; }
+            .kpi__value { font-size: 1.65rem; }
+            .btn { padding: 0 10px; }
+            .telegram__icon { width: 42px; height: 42px; }
+            table { min-width: 460px; }
+            #mismatchTable { min-width: 560px; }
+        }
+
+        @media (pointer: coarse) {
+            .btn, .tab, .pagination-btn, .telegram__link {
+                min-height: 44px;
+            }
+            .kpi:hover { transform: none; }
+        }
+
+        @media print {
+            .btn, .auto-refresh, .search, .pagination, #themeToggle { display: none !important; }
+            body { background: #fff; }
+            .card, .kpi, .overview { box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar" role="banner">
+        <div class="topbar__inner">
+            <div class="brand">
+                <div class="brand__mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M4 7.5h16v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-11Z"/>
+                        <path d="M8 7.5V6a4 4 0 0 1 8 0v1.5"/>
+                        <path d="M9 12.5h6M9 16h4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="brand__title">WB Stock Sync</h1>
+                    <p class="brand__desc">Центр управления остатками — синхронизация Wildberries</p>
+                </div>
+            </div>
+
+            <div class="topbar__status">
+                <span class="status-pill {{ status.service_status_class }}"
+                      id="serviceStatus"
+                      title="{{ status.service_status_title }}">{{ status.service_status_text }}</span>
+                {% if status.is_view_only %}
+                <span class="demo-badge">Режим просмотра</span>
+                {% elif status.is_demo %}
+                <span class="demo-badge">Демонстрационный режим</span>
+                {% endif %}
+            </div>
+
+            <div class="topbar__actions">
+                <div class="topbar__meta">
+                    Обновление страницы:
+                    <time id="lastUpdateTime">{{ status.last_update_fmt }}</time>
+                    (МСК)
+                </div>
+                <button type="button" class="btn" id="themeToggle" aria-label="Переключить тему">
+                    <svg class="icon" id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+                    </svg>
+                    <svg class="icon" id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" hidden>
+                        <path d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5Z"/>
+                    </svg>
+                    <span class="btn-label" id="themeToggleLabel">Тёмная</span>
+                </button>
+                <button type="button" class="btn btn--primary" id="refreshBtn" onclick="refreshData()" aria-label="Обновить данные">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M20 12a8 8 0 1 1-2.2-5.5"/>
+                        <path d="M20 4v5h-5"/>
+                    </svg>
+                    <span class="btn-label">Обновить</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="page" role="main">
+        <div class="toolbar">
+            <h2 class="toolbar__title">Панель операций</h2>
+            <div class="auto-refresh" id="autoRefreshIndicator">
+                <span class="auto-refresh__dot" aria-hidden="true"></span>
+                <span>Автообновление: <span id="autoRefreshCountdown">30</span> с</span>
+            </div>
+        </div>
+
+        {% if status.service_status == 'pending' and not status.last_cycle_started_at_iso %}
+        <section class="alert alert--info" id="emptyRunPanel" aria-label="Нет запусков">
+            <p class="alert__title">Сервис ещё не запускал циклов синхронизации</p>
+            <p class="alert__text">Ожидание первого цикла. Показатели и диагностика заполнятся после завершения прохода.</p>
+        </section>
+        {% endif %}
+
+        <section class="overview" aria-label="Обзор синхронизации">
+            <div class="overview__cell">
+                <div class="overview__warehouse">
+                    <div class="overview__warehouse-icon" aria-hidden="true">
+                        <svg class="icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5Z"/>
+                            <path d="M9 21v-7h6v7"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="overview__label">Склад в настройках</div>
+                        <div class="overview__value" id="warehouseName">{{ status.warehouse_name }}</div>
+                        <div class="overview__hint">ID <span id="warehouseId">{{ status.warehouse_id if status.warehouse_id is not none else '—' }}</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="overview__cell">
+                <div class="overview__label">Начало цикла</div>
+                <div class="overview__value">
+                    <time id="last_cycle_started_at" datetime="{{ status.last_cycle_started_at_iso or '' }}">{{ status.last_cycle_started_at_fmt }}</time>
+                </div>
+                <div class="overview__hint">МСК (UTC+3)</div>
+            </div>
+            <div class="overview__cell">
+                <div class="overview__label">Завершение цикла</div>
+                <div class="overview__value">
+                    <time id="last_cycle_finished_at" datetime="{{ status.last_cycle_finished_at_iso or '' }}">{{ status.last_cycle_finished_at_fmt }}</time>
+                </div>
+                <div class="overview__hint">МСК (UTC+3)</div>
+            </div>
+            <div class="overview__cell">
+                <div class="overview__label">Длительность</div>
+                <div class="overview__value" id="cycleDuration">{{ status.cycle_duration_fmt }}</div>
+                <div class="overview__hint">Последний цикл</div>
+            </div>
+            <div class="overview__cell">
+                <div class="overview__label">Последняя успешная</div>
+                <div class="overview__value">
+                    <time id="last_successful_sync_at" datetime="{{ status.last_successful_sync_at_iso or '' }}">{{ status.last_successful_sync_at_fmt }}</time>
+                </div>
+                <div class="overview__hint">МСК (UTC+3)</div>
+            </div>
+        </section>
+
+        <section id="csvErrorPanel" class="alert" aria-label="Состояние CSV"
+                 {% if not status.csv_read_error %}hidden{% endif %}>
+            <p class="alert__title">Проблема с входным CSV</p>
+            <p class="alert__text" id="csvErrorMessage">{{ status.csv_read_error or '' }}</p>
+            <p class="alert__note">Остатки на Wildberries не изменялись. Исправьте выгрузку — сервис подхватит её в следующем цикле.</p>
+        </section>
+
+        <section class="kpi-grid" aria-label="Ключевые показатели">
+            <article class="kpi">
+                <div class="kpi__top">
+                    <div class="kpi__label">Строк в CSV</div>
+                    <div class="kpi__icon kpi__icon--blue" aria-hidden="true">
+                        <svg class="icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M8 4h8a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2Z"/>
+                            <path d="M9 9h6M9 13h6"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="kpi__value" id="metricRowsRead">{{ status.rows_read }}</div>
+                <div class="kpi__sub">Прочитано в последнем цикле</div>
+            </article>
+            <article class="kpi">
+                <div class="kpi__top">
+                    <div class="kpi__label">Принято WB</div>
+                    <div class="kpi__icon kpi__icon--cyan" aria-hidden="true">
+                        <svg class="icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M12 3v12"/>
+                            <path d="m7 10 5 5 5-5"/>
+                            <path d="M5 19h14"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="kpi__value" id="metricRowsUpdated">{{ status.rows_updated }}</div>
+                <div class="kpi__sub">Ответ HTTP 204</div>
+            </article>
+            <article class="kpi">
+                <div class="kpi__top">
+                    <div class="kpi__label">Подтверждено</div>
+                    <div class="kpi__icon kpi__icon--green" aria-hidden="true">
+                        <svg class="icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M20 7 10 17l-5-5"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="kpi__value" id="metricRowsVerified">{{ status.rows_verified }}</div>
+                <div class="kpi__sub">Фактический остаток совпал</div>
+            </article>
+            <article class="kpi">
+                <div class="kpi__top">
+                    <div class="kpi__label">Расхождения</div>
+                    <div class="kpi__icon kpi__icon--amber" aria-hidden="true">
+                        <svg class="icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M12 9v4"/>
+                            <path d="M12 17h.01"/>
+                            <path d="M10.3 4.7 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0Z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="kpi__value" id="metricMismatches">{{ status.verification_mismatches_count }}</div>
+                <div class="kpi__sub">Ожидание ≠ факт</div>
+            </article>
+        </section>
+
+        <section class="card" id="processFlow" aria-label="Схема процесса синхронизации">
+            <div class="card__head">
+                <h2 class="card__title">Процесс синхронизации</h2>
+            </div>
+            <div class="card__body process">
+                <div class="process__track">
+                    <div class="process__step">
+                        <div class="process__step-label">CSV</div>
+                        <div class="process__step-value" id="flowRowsRead">{{ status.rows_read }}</div>
+                    </div>
+                    <div class="process__step">
+                        <div class="process__step-label">Отправлено</div>
+                        <div class="process__step-value" id="metricRowsAttempted">{{ status.rows_attempted }}</div>
+                    </div>
+                    <div class="process__step">
+                        <div class="process__step-label">Принято WB</div>
+                        <div class="process__step-value" id="flowRowsUpdated">{{ status.rows_updated }}</div>
+                    </div>
+                    <div class="process__step">
+                        <div class="process__step-label">Подтверждено</div>
+                        <div class="process__step-value" id="flowRowsVerified">{{ status.rows_verified }}</div>
+                    </div>
+                </div>
+                <div class="process__share">
+                    <div class="process__share-head">
+                        <span>Доля подтверждённых от отправленных</span>
+                        <span id="verifiedShareFmt">{{ status.verified_share_fmt }}</span>
+                    </div>
+                    <div class="process__bar" role="progressbar"
+                         aria-valuemin="0" aria-valuemax="100"
+                         aria-valuenow="{{ status.verified_share_pct if status.verified_share_pct is not none else 0 }}"
+                         aria-label="Доля подтверждённых позиций">
+                        <div class="process__bar-fill {% if status.verified_share_pct is none %}is-empty{% endif %}"
+                             id="verifiedShareBar"
+                             style="width: {{ status.verified_share_pct if status.verified_share_pct is not none else 0 }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="metrics-compact" aria-label="Дополнительные показатели">
+            <div class="metric-chip">
+                <div class="metric-chip__label">Валидные позиции</div>
+                <div class="metric-chip__value is-ok" id="metricRowsValid">{{ status.rows_valid }}</div>
+            </div>
+            <div class="metric-chip">
+                <div class="metric-chip__label">Дубликаты</div>
+                <div class="metric-chip__value" id="metricRowsDuplicates">{{ status.rows_duplicates }}</div>
+            </div>
+            <div class="metric-chip">
+                <div class="metric-chip__label">Пропущено</div>
+                <div class="metric-chip__value {% if status.rows_skipped %}is-warn{% endif %}" id="metricRowsSkipped">{{ status.rows_skipped }}</div>
+            </div>
+            <div class="metric-chip">
+                <div class="metric-chip__label">К отправке (уник.)</div>
+                <div class="metric-chip__value" id="metricRowsTargeted">{{ status.rows_targeted }}</div>
+            </div>
+            <div class="metric-chip">
+                <div class="metric-chip__label">Ошибки отправки</div>
+                <div class="metric-chip__value {% if status.rows_failed %}is-bad{% endif %}" id="metricRowsFailed">{{ status.rows_failed }}</div>
+            </div>
+            <div class="metric-chip">
+                <div class="metric-chip__label">Ошибки проверки</div>
+                <div class="metric-chip__value {% if status.rows_verify_failed %}is-bad{% endif %}" id="metricRowsVerifyFailed">{{ status.rows_verify_failed }}</div>
+            </div>
+        </section>
+
+        {% set warehouse_names = {'564411': 'Основной склад', '853138': 'Химки'} %}
+        {% set write_labels = {'success': 'Подтверждена', 'partial': 'Подтверждена частично',
+                               'failed': 'Ошибка', 'blocked': 'Заблокирована'} %}
+        {% set marking_labels = {
+            'marking_metadata_unavailable': 'Не удалось прочитать метаданные заказа',
+            'marking_sgtin_not_available': 'SGTIN недоступен для заказа',
+            'marking_metadata_conflict': 'Маркировка заказа не совпадает с ожидаемой',
+            'marking_code_unavailable': 'Нет подходящего свободного кода',
+            'marking_order_conflict': 'Данные заказа противоречат друг другу',
+            'marking_group_unknown': 'Не удалось определить тип поставки',
+            'marking_file_unavailable': 'Не удалось прочитать файл маркировки',
+            'marking_product_unmatched': 'Не удалось однозначно сопоставить маркировку с товаром',
+            'marking_supply_unavailable': 'Поставка недоступна',
+            'marking_supply_not_owned': 'Не подтверждена принадлежность поставки сервису',
+            'marking_supply_membership_unverified': 'Не удалось подтвердить заказ в поставке',
+            'marking_order_not_confirmed': 'Заказ не подтверждён',
+            'marking_verification_unavailable': 'Не удалось проверить маркировку',
+            'marking_write_unverified': 'Запись маркировки не подтверждена'
+        } %}
+        {% set round_two = status.round2 %}
+        <section class="card" id="round2Panel" {% if not round_two %}hidden{% endif %}
+                 aria-labelledby="round2Title">
+            <div class="card__head">
+                <h2 class="card__title" id="round2Title">Раунд 2: склады и маркировка</h2>
+            </div>
+            <div class="card__body">
+                <div class="table-wrap">
+                    <table aria-label="Результаты по складам">
+                        <thead>
+                            <tr>
+                                <th scope="col">Склад</th>
+                                <th scope="col">Учтено заказов</th>
+                                <th scope="col">Позиций</th>
+                                <th scope="col">Расчётный остаток, шт.</th>
+                                <th scope="col">Запись на WB</th>
+                            </tr>
+                        </thead>
+                        <tbody id="round2Warehouses">
+                            {% if round_two %}
+                            {% for id, warehouse in round_two.warehouses.items() %}
+                            <tr>
+                                <th scope="row">{{ warehouse_names.get(id, 'Склад') }} ({{ id }})</th>
+                                <td>{{ warehouse['orders'] if warehouse['orders'] is not none else '—' }}</td>
+                                <td>{{ warehouse['items'] }}</td>
+                                <td>{{ warehouse['quantity'] if warehouse['quantity'] is not none else '—' }}</td>
+                                <td>{{ write_labels.get(warehouse['write_status'], 'Неизвестно') }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="round-two__marking">
+                    <p><strong>Маркировка:</strong> проверено заказов — <span id="round2Verified">{{ round_two.marking.verified if round_two else '—' }}</span></p>
+                    <p>Поставки: <span id="round2Supplies">{{ round_two.marking.supplies | join(', ') or '—' if round_two else '—' }}</span></p>
+                    <details id="round2Issues" {% if not round_two or not round_two.marking.issues %}hidden{% endif %}>
+                        <summary>Проблемные заказы: <span id="round2IssueCount">{{ round_two.marking.issues | length if round_two else 0 }}</span></summary>
+                        <ul id="round2IssueList">
+                            {% if round_two %}
+                            {% for issue in round_two.marking.issues %}
+                            <li>{% if issue.order_id is not none %}{{ issue.order_id }} — {% endif %}{{ marking_labels.get(issue.reason, issue.reason) }}</li>
+                            {% endfor %}
+                            {% endif %}
+                        </ul>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" aria-label="Telegram-уведомления">
+            <div class="card__body telegram">
+                <div class="telegram__left">
+                    <div class="telegram__icon" aria-hidden="true">
+                        <svg class="icon--xl" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M21.8 4.2 2.9 11.4c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.9 5.8c.2.7.1.9.8.9.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.5Z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="telegram__status" id="telegramStatus">{{ status.telegram_status_text }}</div>
+                        <div class="telegram__detail" id="telegramDetail">{{ status.telegram_detail_text }}</div>
+                    </div>
+                </div>
+                <a class="telegram__link" id="telegramBotLink"
+                   href="{{ status.telegram_bot_url }}"
+                   target="_blank" rel="noopener noreferrer">
+                    Открыть бота
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M7 17 17 7"/>
+                        <path d="M8 7h9v9"/>
+                    </svg>
+                </a>
+            </div>
+        </section>
+
+        <section class="card" id="diagnostics" aria-label="Центр диагностики">
+            <div class="card__head">
+                <h2 class="card__title">Центр диагностики</h2>
+            </div>
+            <div class="tabs diagnostics-tabs--wrap" role="tablist" id="diagnosticsTabs" aria-label="Категории диагностики">
+                <button type="button" class="tab" role="tab" id="tab-csvIssue" data-tab="csvIssue"
+                        aria-controls="panel-csvIssue" aria-selected="true">
+                    Некорректные строки CSV
+                    <span class="tab__count" id="csvIssueCount">{{ status.csv_issue_rows_count }}</span>
+                </button>
+                <button type="button" class="tab" role="tab" id="tab-sendError" data-tab="sendError"
+                        aria-controls="panel-sendError" aria-selected="false">
+                    Ошибки отправки
+                    <span class="tab__count" id="sendErrorCount">{{ status.send_error_rows_count }}</span>
+                </button>
+                <button type="button" class="tab" role="tab" id="tab-verifyError" data-tab="verifyError"
+                        aria-controls="panel-verifyError" aria-selected="false">
+                    Ошибки проверки
+                    <span class="tab__count" id="verifyErrorCount">{{ status.verification_error_rows_count }}</span>
+                </button>
+                <button type="button" class="tab" role="tab" id="tab-mismatch" data-tab="mismatch"
+                        aria-controls="panel-mismatch" aria-selected="false">
+                    Расхождения
+                    <span class="tab__count" id="mismatchCount">{{ status.verification_mismatches_count }}</span>
+                </button>
+            </div>
+
+            {% macro issue_panel(panel_id, table_id, rows, search_id, empty_title, empty_desc, active=false) -%}
+            <div class="tab-panel {% if active %}is-active{% endif %}"
+                 role="tabpanel" id="{{ panel_id }}"
+                 data-type="{{ panel_id.replace('panel-', '') }}"
+                 {% if not active %}hidden{% endif %}>
+                <div id="{{ panel_id.replace('panel-', '') }}Data" {% if not rows %}hidden{% endif %}>
+                    <div class="table-toolbar">
+                        <div class="search">
+                            <svg class="icon search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path d="m20 20-3.5-3.5"/>
+                            </svg>
+                            <input type="search" id="{{ search_id }}" placeholder="Поиск…" aria-label="Поиск">
+                        </div>
+                        <div class="pagination" id="{{ panel_id.replace('panel-', '') }}Pagination">
+                            <button type="button" class="pagination-btn" id="{{ panel_id.replace('panel-', '') }}Prev" onclick="changePage('{{ panel_id.replace('panel-', '') }}', -1)" disabled>Назад</button>
+                            <span class="pagination-info" id="{{ panel_id.replace('panel-', '') }}PageInfo">Стр. 1 / 1</span>
+                            <button type="button" class="pagination-btn" id="{{ panel_id.replace('panel-', '') }}Next" onclick="changePage('{{ panel_id.replace('panel-', '') }}', 1)" disabled>Вперёд</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="{{ table_id }}">
+                            <thead>
+                                <tr>
+                                    <th>№ строки</th>
+                                    <th>Склад</th>
+                                    <th>Баркод</th>
+                                    <th>Остаток в CSV</th>
+                                    <th>Причина</th>
+                                    <th>Подробности</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in rows %}
+                                <tr data-barcode="{{ row.barcode }}">
+                                    <td>{{ row.row_number or '—' }}</td>
+                                    <td>{{ row.warehouse_id or '—' }}</td>
+                                    <td class="mono">{{ row.barcode }}</td>
+                                    <td>{{ row.stock_raw }}</td>
+                                    <td><span class="badge badge--{{ row.reason_class }}">{{ row.reason_label }}</span></td>
+                                    <td>{{ row.details }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div id="{{ panel_id.replace('panel-', '') }}Empty" class="empty" {% if rows %}hidden{% endif %}>
+                    <p class="empty__title">{{ empty_title }}</p>
+                    <p class="empty__desc">{{ empty_desc }}</p>
+                </div>
+            </div>
+            {%- endmacro %}
+
+            {{ issue_panel('panel-csvIssue', 'csvIssueTable', status.csv_issue_rows, 'csvIssueSearch',
+                'Некорректных строк нет', 'В последнем цикле нет отклонённых строк CSV.', true) }}
+            {{ issue_panel('panel-sendError', 'sendErrorTable', status.send_error_rows, 'sendErrorSearch',
+                'Ошибок отправки нет', 'Все попытки отправки либо не выполнялись, либо завершились без ошибок.') }}
+            {{ issue_panel('panel-verifyError', 'verifyErrorTable', status.verification_error_rows, 'verifyErrorSearch',
+                'Ошибок проверки нет', 'Запрошенные значения получены либо проверка не выполнялась.') }}
+
+            <div class="tab-panel" role="tabpanel" id="panel-mismatch" data-type="mismatch" hidden>
+                <div id="mismatchData" {% if not status.verification_mismatches %}hidden{% endif %}>
+                    <div class="table-toolbar">
+                        <div class="search">
+                            <svg class="icon search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path d="m20 20-3.5-3.5"/>
+                            </svg>
+                            <input type="search" id="mismatchSearch" placeholder="Поиск по баркоду или chrtId…" aria-label="Поиск расхождений">
+                        </div>
+                        <div class="pagination" id="mismatchPagination">
+                            <button type="button" class="pagination-btn" id="mismatchPrev" onclick="changePage('mismatch', -1)" disabled>Назад</button>
+                            <span class="pagination-info" id="mismatchPageInfo">Стр. 1 / 1</span>
+                            <button type="button" class="pagination-btn" id="mismatchNext" onclick="changePage('mismatch', 1)" disabled>Вперёд</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="mismatchTable">
+                            <thead>
+                                <tr>
+                                    <th>Склад</th>
+                                    <th>Баркод</th>
+                                    <th>chrtId</th>
+                                    <th>Ожидаемый</th>
+                                    <th>Фактический</th>
+                                    <th>Разница</th>
+                                    <th>Статус</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for m in status.verification_mismatches %}
+                                <tr data-barcode="{{ m.barcode }}" data-chrtid="{{ m.chrt_id }}">
+                                    <td>{{ m.warehouse_id or '—' }}</td>
+                                    <td class="mono">{{ m.barcode or '—' }}</td>
+                                    <td class="mono">{{ m.chrt_id }}</td>
+                                    <td class="val-expected">{{ m.expected }}</td>
+                                    <td class="val-actual">{{ m.actual if m.actual is not none else '—' }}</td>
+                                    <td class="val-diff {% if m.diff == 0 %}is-zero{% endif %}">
+                                        {% if m.diff is not none and m.diff > 0 %}+{% endif %}{{ m.diff if m.diff is not none else '—' }}
+                                    </td>
+                                    <td><span class="badge badge--warning">Расхождение</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div id="mismatchEmpty" class="empty" {% if status.verification_mismatches %}hidden{% endif %}>
+                    <p class="empty__title" id="verificationSummary">
+                        {% if status.rows_verify_failed %}Проверка неполная
+                        {% elif status.verification_was_performed %}Расхождений не обнаружено
+                        {% else %}Верификация не выполнялась{% endif %}
+                    </p>
+                    <p class="empty__desc">Сравнение ожидаемых и фактических остатков по принятым позициям.</p>
+                </div>
+            </div>
+        </section>
+
+        <footer class="footer">
+            <p>WB Stock Sync — Центр управления остатками</p>
+            <p>Время указано в часовом поясе МСК (UTC+3)</p>
+            {% if status.is_view_only %}
+            <p>Режим просмотра: данные из сохранённой базы, без синхронизации и обращений к API.</p>
+            {% elif status.is_demo %}
+            <p>Демонстрационный режим: локальный макет без обращений к реальному API Wildberries и Telegram.</p>
+            {% endif %}
+        </footer>
+    </main>
+
+    <script>
+        const CONFIG = { autoRefreshInterval: 30000, pageSize: 20, searchDebounce: 300 };
+        const THEME_KEY = 'wb-stock-sync-theme';
+        const TAB_KEY = 'wb-stock-sync-diagnostics-tab';
+        const TABLE_KEYS = ['csvIssue', 'sendError', 'verifyError', 'mismatch'];
+        let autoRefreshTimer = null;
+        let countdownTimer = null;
+        let countdownValue = 30;
+        let activeTab = 'csvIssue';
+        const paginationState = Object.fromEntries(
+            TABLE_KEYS.map(key => [key, { page: 1, allRows: [], filteredRows: [] }])
+        );
+        const searchQueries = Object.fromEntries(TABLE_KEYS.map(key => [key, '']));
+
+        const $ = (selector) => document.querySelector(selector);
+        const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+        function escapeHtml(text) {
+            return String(text ?? '').replace(/[&<>"']/g, char => HTML_ENTITIES[char]);
+        }
+        function formatNumber(num) {
+            return new Intl.NumberFormat('ru-RU').format(num ?? 0);
+        }
+        function debounce(fn, delay) {
+            let timeoutId;
+            return (...args) => {
+                clearTimeout(timeoutId);
+                timeoutId = setTimeout(() => fn.apply(this, args), delay);
+            };
+        }
+
+        function applyTheme(theme) {
+            const next = theme === 'dark' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', next);
+            try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+            const sun = $('#themeIconSun');
+            const moon = $('#themeIconMoon');
+            const label = $('#themeToggleLabel');
+            if (sun) sun.hidden = next === 'dark';
+            if (moon) moon.hidden = next !== 'dark';
+            if (label) label.textContent = next === 'dark' ? 'Светлая' : 'Тёмная';
+        }
+        function initTheme() {
+            let theme = 'light';
+            try {
+                const saved = localStorage.getItem(THEME_KEY);
+                if (saved === 'dark' || saved === 'light') theme = saved;
+            } catch (_) {}
+            applyTheme(theme);
+            $('#themeToggle')?.addEventListener('click', () => {
+                const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+                applyTheme(current === 'dark' ? 'light' : 'dark');
+            });
+        }
+
+        function selectTab(tabKey, { persist = true } = {}) {
+            if (!TABLE_KEYS.includes(tabKey)) tabKey = 'csvIssue';
+            activeTab = tabKey;
+            if (persist) {
+                try { localStorage.setItem(TAB_KEY, tabKey); } catch (_) {}
+            }
+            document.querySelectorAll('[role="tab"]').forEach(tab => {
+                const selected = tab.dataset.tab === tabKey;
+                tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                const selected = panel.dataset.type === tabKey;
+                panel.classList.toggle('is-active', selected);
+                panel.hidden = !selected;
+            });
+        }
+
+        function startAutoRefresh() {
+            stopAutoRefresh();
+            countdownValue = 30;
+            updateCountdownDisplay();
+            countdownTimer = setInterval(() => {
+                countdownValue--;
+                updateCountdownDisplay();
+                if (countdownValue <= 0) countdownValue = 30;
+            }, 1000);
+            autoRefreshTimer = setInterval(() => refreshData(false), CONFIG.autoRefreshInterval);
+        }
+        function stopAutoRefresh() {
+            if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+            if (countdownTimer) clearInterval(countdownTimer);
+            autoRefreshTimer = null;
+            countdownTimer = null;
+        }
+        function updateCountdownDisplay() {
+            const el = $('#autoRefreshCountdown');
+            if (el) el.textContent = countdownValue;
+        }
+
+        async function refreshData(showLoader = true) {
+            const btn = $('#refreshBtn');
+            if (showLoader && btn) {
+                btn.classList.add('loading');
+                btn.disabled = true;
+            }
+            try {
+                const response = await fetch('/status-json', {
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                applyData(await response.json());
+                selectTab(activeTab, { persist: false });
+                for (const type of TABLE_KEYS) {
+                    const input = $(`#${type}Search`);
+                    if (input && searchQueries[type] !== undefined) {
+                        input.value = searchQueries[type];
+                        applyFilter(type, searchQueries[type], false);
+                    }
+                }
+            } catch (err) {
+                console.error('Refresh failed:', err);
+            } finally {
+                if (btn) {
+                    btn.classList.remove('loading');
+                    btn.disabled = false;
+                }
+            }
+        }
+
+        function setTone(el, tone) {
+            if (!el) return;
+            el.classList.remove('is-ok', 'is-warn', 'is-bad');
+            if (tone) el.classList.add(tone);
+        }
+
+        function applyData(data) {
+            updateMetric('metricRowsRead', data.rows_read);
+            updateMetric('flowRowsRead', data.rows_read);
+            updateMetric('metricRowsUpdated', data.rows_updated);
+            updateMetric('flowRowsUpdated', data.rows_updated);
+            updateMetric('metricRowsVerified', data.rows_verified);
+            updateMetric('flowRowsVerified', data.rows_verified);
+            updateMetric('metricMismatches', data.verification_mismatches_count);
+            updateMetric('metricRowsAttempted', data.rows_attempted);
+            updateMetric('metricRowsValid', data.rows_valid);
+            updateMetric('metricRowsDuplicates', data.rows_duplicates);
+            updateMetric('metricRowsSkipped', data.rows_skipped);
+            updateMetric('metricRowsTargeted', data.rows_targeted);
+            updateMetric('metricRowsFailed', data.rows_failed);
+            updateMetric('metricRowsVerifyFailed', data.rows_verify_failed);
+            setTone($('#metricRowsSkipped'), data.rows_skipped ? 'is-warn' : null);
+            setTone($('#metricRowsFailed'), data.rows_failed ? 'is-bad' : null);
+            setTone($('#metricRowsVerifyFailed'), data.rows_verify_failed ? 'is-bad' : null);
+
+            const indicator = $('#serviceStatus');
+            if (indicator) {
+                indicator.className = 'status-pill ' + (data.service_status_class || 'tone-neutral');
+                indicator.textContent = data.service_status_text || '';
+                indicator.title = data.service_status_title || '';
+            }
+            for (const key of ['last_cycle_started_at', 'last_cycle_finished_at', 'last_successful_sync_at']) {
+                const timeEl = $(`#${key}`);
+                if (timeEl) {
+                    timeEl.textContent = data[`${key}_fmt`] || '—';
+                    timeEl.dateTime = data[`${key}_iso`] || '';
+                }
+            }
+            const duration = $('#cycleDuration');
+            if (duration) duration.textContent = data.cycle_duration_fmt || '—';
+            const warehouse = $('#warehouseId');
+            if (warehouse) warehouse.textContent = data.warehouse_id != null ? data.warehouse_id : '—';
+            const warehouseName = $('#warehouseName');
+            if (warehouseName) warehouseName.textContent = data.warehouse_name || 'Основной склад';
+
+            const shareFmt = $('#verifiedShareFmt');
+            if (shareFmt) shareFmt.textContent = data.verified_share_fmt || '—';
+            const bar = $('#verifiedShareBar');
+            const progress = bar?.parentElement;
+            if (bar && progress) {
+                const pct = data.verified_share_pct;
+                if (pct == null) {
+                    bar.style.width = '0%';
+                    bar.classList.add('is-empty');
+                    progress.setAttribute('aria-valuenow', '0');
+                } else {
+                    bar.style.width = `${pct}%`;
+                    bar.classList.remove('is-empty');
+                    progress.setAttribute('aria-valuenow', String(pct));
+                }
+            }
+
+            const csvPanel = $('#csvErrorPanel');
+            if (csvPanel) {
+                csvPanel.hidden = !data.csv_read_error;
+                const msg = $('#csvErrorMessage');
+                if (msg) msg.textContent = data.csv_read_error || '';
+            }
+
+            const tgStatus = $('#telegramStatus');
+            const tgDetail = $('#telegramDetail');
+            if (tgStatus) tgStatus.textContent = data.telegram_status_text || '';
+            if (tgDetail) tgDetail.textContent = data.telegram_detail_text || '';
+            const tgLink = $('#telegramBotLink');
+            if (tgLink && data.telegram_bot_url) tgLink.href = data.telegram_bot_url;
+
+            updateRoundTwo(data.round2);
+            updateTable('csvIssue', data.csv_issue_rows || [], renderIssueRow);
+            updateTable('sendError', data.send_error_rows || [], renderIssueRow);
+            updateTable('verifyError', data.verification_error_rows || [], renderIssueRow);
+            updateTable('mismatch', data.verification_mismatches || [], renderMismatchRow);
+
+            const summary = $('#verificationSummary');
+            if (summary) {
+                summary.textContent = data.rows_verify_failed
+                    ? 'Проверка неполная'
+                    : data.verification_was_performed
+                        ? 'Расхождений не обнаружено'
+                        : 'Верификация не выполнялась';
+            }
+
+            setCount('csvIssueCount', data.csv_issue_rows_count);
+            setCount('sendErrorCount', data.send_error_rows_count);
+            setCount('verifyErrorCount', data.verification_error_rows_count);
+            setCount('mismatchCount', data.verification_mismatches_count);
+
+            const lastUpdate = $('#lastUpdateTime');
+            if (lastUpdate) lastUpdate.textContent = data.last_update_fmt || '';
+        }
+
+        function updateRoundTwo(summary) {
+            $('#round2Panel').hidden = !summary;
+            if (!summary) return;
+            const names = {{ warehouse_names | tojson }};
+            const labels = {{ write_labels | tojson }};
+            const rows = Object.entries(summary.warehouses).map(([id, warehouse]) => {
+                const row = document.createElement('tr');
+                const name = document.createElement('th');
+                name.scope = 'row';
+                name.textContent = `${names[id] || 'Склад'} (${id})`;
+                row.append(name);
+                for (const value of [
+                    warehouse.orders == null ? '—' : formatNumber(warehouse.orders),
+                    formatNumber(warehouse.items),
+                    warehouse.quantity == null ? '—' : formatNumber(warehouse.quantity),
+                    labels[warehouse.write_status] || 'Неизвестно',
+                ]) {
+                    row.insertCell().textContent = value;
+                }
+                return row;
+            });
+            $('#round2Warehouses').replaceChildren(...rows);
+            const { verified, supplies, issues } = summary.marking;
+            const markingLabels = {{ marking_labels | tojson }};
+            updateMetric('round2Verified', verified);
+            $('#round2Supplies').textContent = supplies.join(', ') || '—';
+            $('#round2Issues').hidden = !issues.length;
+            updateMetric('round2IssueCount', issues.length);
+            const issueList = document.createDocumentFragment();
+            for (const issue of issues) {
+                const item = document.createElement('li');
+                const reason = markingLabels[issue.reason] || issue.reason;
+                item.textContent = issue.order_id == null ? reason : `${issue.order_id} — ${reason}`;
+                issueList.append(item);
+            }
+            $('#round2IssueList').replaceChildren(issueList);
+        }
+
+        function updateMetric(id, value) {
+            const el = $('#' + id);
+            if (el) el.textContent = formatNumber(value ?? 0);
+        }
+        function setCount(id, value) {
+            const el = $('#' + id);
+            if (el) el.textContent = value ?? 0;
+        }
+
+        function renderIssueRow(row) {
+            const label = escapeHtml(row.reason_label || row.reason);
+            const reasonClass = escapeHtml(row.reason_class || 'neutral');
+            const barcode = escapeHtml(row.barcode || '');
+            const stockRaw = escapeHtml(row.stock_raw || '');
+            const details = escapeHtml(row.details || '');
+            const rowNum = escapeHtml(row.row_number || '—');
+            return `<tr data-barcode="${barcode}">
+                <td>${rowNum}</td>
+                <td>${escapeHtml(row.warehouse_id || '—')}</td>
+                <td class="mono">${barcode}</td>
+                <td>${stockRaw}</td>
+                <td><span class="badge badge--${reasonClass}">${label}</span></td>
+                <td>${details}</td>
+            </tr>`;
+        }
+
+        function renderMismatchRow(m) {
+            const barcode = escapeHtml(m.barcode || '—');
+            const chrtId = escapeHtml(m.chrt_id);
+            const expected = m.expected;
+            const actual = m.actual;
+            const diff = m.diff;
+            const diffClass = diff === 0 ? 'val-diff is-zero' : 'val-diff';
+            return `<tr data-barcode="${escapeHtml(m.barcode || '')}" data-chrtid="${escapeHtml(m.chrt_id)}">
+                <td>${escapeHtml(m.warehouse_id || '—')}</td>
+                <td class="mono">${barcode}</td>
+                <td class="mono">${chrtId}</td>
+                <td class="val-expected">${formatNumber(expected)}</td>
+                <td class="val-actual">${actual != null ? formatNumber(actual) : '—'}</td>
+                <td class="${diffClass}">${diff > 0 ? '+' : ''}${diff == null ? '—' : formatNumber(diff)}</td>
+                <td><span class="badge badge--warning">Расхождение</span></td>
+            </tr>`;
+        }
+
+        function updateTable(type, rows, renderFn) {
+            paginationState[type].allRows = rows.map(row => ({
+                html: renderFn(row),
+                search: [row.warehouse_id, row.barcode, row.chrt_id, row.reason_label, row.details, row.stock_raw]
+                    .filter(value => value != null).join(' ').toLowerCase()
+            }));
+            const dataEl = $(`#${type}Data`);
+            const emptyEl = $(`#${type}Empty`);
+            if (dataEl) dataEl.hidden = rows.length === 0;
+            if (emptyEl) emptyEl.hidden = rows.length !== 0;
+            applyFilter(type, searchQueries[type] || '', false);
+        }
+
+        function renderTablePage(type) {
+            const tableId = type === 'mismatch' ? 'mismatchTable' : `${type}Table`;
+            const tbody = $(`#${tableId} tbody`);
+            if (!tbody) return;
+            const state = paginationState[type];
+            const start = (state.page - 1) * CONFIG.pageSize;
+            const pageRows = state.filteredRows.slice(start, start + CONFIG.pageSize);
+            if (pageRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${type === 'mismatch' ? 7 : 6}" style="text-align:center;padding:1.5rem;color:var(--text-muted);">Нет данных</td></tr>`;
+            } else {
+                tbody.innerHTML = pageRows.map(row => row.html).join('');
+            }
+        }
+
+        function updatePaginationUI(type) {
+            const state = paginationState[type];
+            const totalPages = Math.max(1, Math.ceil(state.filteredRows.length / CONFIG.pageSize));
+            const paginationEl = $(`#${type}Pagination`);
+            const prevBtn = $(`#${type}Prev`);
+            const nextBtn = $(`#${type}Next`);
+            const pageInfo = $(`#${type}PageInfo`);
+            if (totalPages <= 1) {
+                if (paginationEl) paginationEl.style.display = 'none';
+                return;
+            }
+            if (paginationEl) paginationEl.style.display = 'flex';
+            if (prevBtn) prevBtn.disabled = state.page <= 1;
+            if (nextBtn) nextBtn.disabled = state.page >= totalPages;
+            if (pageInfo) pageInfo.textContent = `Стр. ${state.page} / ${totalPages}`;
+        }
+
+        function changePage(type, delta) {
+            const state = paginationState[type];
+            const totalPages = Math.max(1, Math.ceil(state.filteredRows.length / CONFIG.pageSize));
+            const newPage = state.page + delta;
+            if (newPage < 1 || newPage > totalPages) return;
+            state.page = newPage;
+            renderTablePage(type);
+            updatePaginationUI(type);
+        }
+
+        function applyFilter(type, query, resetPage) {
+            const state = paginationState[type];
+            const needle = String(query || '').trim().toLowerCase();
+            searchQueries[type] = String(query || '');
+            state.filteredRows = state.allRows.filter(row => row.search.includes(needle));
+            const lastPage = Math.max(1, Math.ceil(state.filteredRows.length / CONFIG.pageSize));
+            state.page = resetPage ? 1 : Math.min(state.page, lastPage);
+            renderTablePage(type);
+            updatePaginationUI(type);
+        }
+
+        function initEventListeners() {
+            document.querySelectorAll('[role="tab"]').forEach(tab => {
+                tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+            });
+            for (const type of TABLE_KEYS) {
+                const input = $(`#${type}Search`);
+                if (!input) continue;
+                input.addEventListener('input', debounce(() => {
+                    searchQueries[type] = input.value;
+                    applyFilter(type, input.value, true);
+                }, CONFIG.searchDebounce));
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) {
+                    e.preventDefault();
+                    refreshData();
+                }
+            });
+        }
+
+        function init() {
+            initTheme();
+            initEventListeners();
+            try {
+                const savedTab = localStorage.getItem(TAB_KEY);
+                if (savedTab && TABLE_KEYS.includes(savedTab)) activeTab = savedTab;
+            } catch (_) {}
+            selectTab(activeTab, { persist: false });
+            startAutoRefresh();
+            TABLE_KEYS.forEach(type => {
+                const tableId = type === 'mismatch' ? 'mismatchTable' : `${type}Table`;
+                const tbody = $(`#${tableId} tbody`);
+                if (!tbody) return;
+                const rows = Array.from(tbody.querySelectorAll('tr[data-barcode]'));
+                paginationState[type].allRows = rows.map(row => ({
+                    html: row.outerHTML,
+                    search: (row.dataset.barcode + ' ' + (row.dataset.chrtid || '') + ' ' + row.textContent).toLowerCase()
+                }));
+                applyFilter(type, searchQueries[type] || '', true);
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) stopAutoRefresh();
+                else {
+                    startAutoRefresh();
+                    refreshData(false);
+                }
+            });
+        }
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+        else init();
+    </script>
+</body>
+</html>
